@@ -1,0 +1,5 @@
+charts/
+*.tgz
+.env
+*.pem
+*.key
