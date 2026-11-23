@@ -1,0 +1,11 @@
+# step3.13 앱 3개(sensor-worker · dashboard-api · web) + SA · 설정 · PDB · Gateway 경로를 한 release로 배포한다
+#   chart 밖 (kubectl로 직접, 11/18 결정): 네임스페이스 iot, Secret 3개 · ConfigMap iot-aws(create-secrets.sh), PVC verify-results, GatewayClass eg
+#   위치: step4.0.5부터 iot-manifests/charts/iot-app (전: iot-app/deploy/charts/iot-app)
+#   EC2 배포: iot-app 레포의 bash infra/step4/deploy/helm-upgrade.sh (values.yaml)
+#   EKS 배포: -f values-eks.yaml (step4)
+apiVersion: v2
+name: iot-app
+description: IoT 데이터센터 모니터링 앱 (sensor-worker · dashboard-api · web)
+type: application
+version: 0.2.0          # chart 자체 버전 (템플릿 · 기본값을 바꾸면 올린다). 0.2.0 = registry를 values.yaml에 (4.0.5)
+appVersion: "eeb9afa"   # 앱 이미지 태그 (values.image.tag와 같게 — check-chart.sh가 확인)

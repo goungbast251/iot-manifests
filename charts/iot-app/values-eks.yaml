@@ -1,0 +1,10 @@
+# EKS(운영) 덮어쓰기 — values.yaml(EC2)과 다른 것만 적는다: helm ... -f values-eks.yaml
+#   이미지(registry · tag)는 values.yaml 그대로 = EC2에서 검증한 이미지가 운영에 간다 (4.0.5)
+
+# Pod Identity가 SA(sensor-worker · dashboard-api)에 IAM 역할을 준다 → Secret 키를 붙이지 않는다
+aws:
+  useSecret: false
+
+# 입구는 step4에서 정한다 (ALB 등). 이 chart의 Envoy Gateway 경로는 끈다
+gateway:
+  enabled: false
