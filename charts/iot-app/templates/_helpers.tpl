@@ -34,6 +34,7 @@ topologySpreadConstraints:
   {{- if .root.Values.spread.zone }}
   - topologyKey: topology.kubernetes.io/zone
     maxSkew: 1
+    minDomains: {{ .root.Values.spread.zoneCount }}   # 노드가 한 영역에만 있어도 영역 2개로 센다 → 다른 영역에 노드를 만들게 한다
     whenUnsatisfiable: DoNotSchedule
     nodeTaintsPolicy: Honor
     matchLabelKeys: [pod-template-hash]
