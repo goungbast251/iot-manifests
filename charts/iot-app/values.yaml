@@ -140,7 +140,11 @@ verify:
   image: iot-simulator
   tag: eeb9afa             # 4.0.2 push 커밋 (step3까지: step3)
   apiUrl: ""                    # 4.3: 비면 클러스터 안 http://dashboard-api:8000, EKS verify-eks.sh는 http://<ALB 주소>
-  certSecret: iot-device-cert   # chart 밖
+  certSecret: iot-device-cert   # chart 밖 (certSource: secret 일 때)
+  certSource: secret            # 4.5: secret(K8s Secret, EC2) | secretsmanager(EKS: init container가 Secrets Manager에서)
+  secretsManager:               # certSource: secretsmanager 일 때만
+    secretId: iot/verify-device-cert                 # JSON 키 ca · cert · key (iot-app infra/step4/eks/create-secret.sh)
+    image: public.ecr.aws/aws-cli/aws-cli:2.40.3     # 4.2 pod-identity-test.sh와 같은 이미지
   pvcName: verify-results       # chart 밖 (3.7)
   activeDeadlineSeconds: 900
   ttlSecondsAfterFinished: 86400

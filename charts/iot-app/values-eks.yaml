@@ -13,3 +13,8 @@ gateway:
   enabled: true
   provider: alb
   className: eks
+
+# 4.5 verify 인증서 = Secrets Manager (K8s Secret iot-device-cert 를 쓰지 않는다)
+#   init container fetch-cert 가 SA verify 의 Pod Identity(iot-step4-verify-role)로 받는다
+verify:
+  certSource: secretsmanager

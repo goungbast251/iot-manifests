@@ -4,6 +4,10 @@
 #   ⚠ 먼저 WSL simulator를 끈다. 종료 코드 0 통과 · 1 실패 · 2 연결 실패 · 3 /results에 못 씀
 {{- if .Values.verify.job }}
 {{- $v := .Values.verify }}
+{{- $sm := eq ($v.certSource | default "secret") "secretsmanager" }}
+{{- /* 4.5 certSource: secret(EC2, 기본) = chart 밖 K8s Secret iot-device-cert
+       secretsmanager(EKS) = init container fetch-cert가 Pod Identity(SA verify)로 Secrets Manager에서 받아
+       메모리 볼륨 /certs 에 쓴다 → K8s Secret 없음. EC2 렌더링은 4.5 전과 같다 */}}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -28,6 +32,48 @@ spec:
         fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
+      {{- if $sm }}
+      initContainers:
+        - name: fetch-cert
+          image: {{ $v.secretsManager.image }}
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              umask 077
+              s=$(aws secretsmanager get-secret-value --secret-id "$SECRET_ID" --query SecretString --output text)
+              for p in ca:AmazonRootCA1.pem cert:device.pem.crt key:private.pem.key; do
+                k=${p%%:*}; f=${p#*:}
+                v=$(printf '%s' "$s" | sed -n "s/.*\"$k\": *\"\([^\"]*\)\".*/\1/p")
+                [ -n "$v" ] || { echo "비밀 $SECRET_ID 에 $k 가 없다" >&2; exit 1; }
+                printf '%b' "$v" > "/certs/$f"
+              done
+              echo "인증서 3개 받음 (Secrets Manager $SECRET_ID)"
+              ls -ln /certs
+          env:
+            - name: SECRET_ID
+              value: {{ $v.secretsManager.secretId }}
+            - name: AWS_REGION              # Auto Mode Pod는 IMDS로 리전을 못 읽는다
+              value: {{ .Values.config.AWS_REGION }}
+            - name: HOME                    # aws CLI 캐시 (루트 파일 시스템은 읽기 전용)
+              value: /tmp
+          securityContext:
+            runAsUser: 10001                # aws-cli 이미지는 root가 기본 → verify와 같은 사용자로
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - name: certs
+              mountPath: /certs
+            - name: tmp
+              mountPath: /tmp
+      {{- end }}
       containers:
         - name: {{ $v.name }}
           image: {{ include "iot.registry" . }}/{{ $v.image }}:{{ $v.tag }}
@@ -77,9 +123,15 @@ spec:
               mountPath: /results
       volumes:
         - name: certs
+          {{- if $sm }}
+          emptyDir:
+            medium: Memory                  # 개인키를 노드 디스크에 쓰지 않는다
+            sizeLimit: 1Mi
+          {{- else }}
           secret:
             secretName: {{ $v.certSecret }}
             defaultMode: 0440
+          {{- end }}
         - name: tmp
           emptyDir: {}
         - name: results

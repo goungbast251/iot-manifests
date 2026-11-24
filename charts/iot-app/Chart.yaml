@@ -7,5 +7,5 @@ apiVersion: v2
 name: iot-app
 description: IoT 데이터센터 모니터링 앱 (sensor-worker · dashboard-api · web)
 type: application
-version: 0.3.1          # chart 자체 버전 (템플릿 · 기본값을 바꾸면 올린다). 0.2.0 = registry를 values.yaml에 (4.0.5), 0.3.0 = EKS 입구 ALB (4.3)
+version: 0.4.0          # chart 자체 버전 (템플릿 · 기본값을 바꾸면 올린다). 0.2.0 = registry를 values.yaml에 (4.0.5), 0.3.0 = EKS 입구 ALB (4.3)
 appVersion: "eeb9afa"   # 앱 이미지 태그 (values.image.tag와 같게 — check-chart.sh가 확인)
