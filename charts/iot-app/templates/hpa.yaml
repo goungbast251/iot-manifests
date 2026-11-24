@@ -1,0 +1,29 @@
+{{/* 4.7 dashboard-api 자동 확장 (HPA, CPU 사용률). EKS만 (values-eks.yaml hpa.enabled)
+     CPU 사용률 = 사용량 / requests.cpu → requests가 기준이다. metrics-server 필요 (iot-app infra/step4/eks/setup-metrics.sh) */}}
+{{- if .Values.hpa.enabled }}
+{{- $h := .Values.hpa.dashboardApi }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Values.apps.dashboardApi.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "iot.labels" .Values.apps.dashboardApi.name | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Values.apps.dashboardApi.name }}
+  minReplicas: {{ $h.minReplicas }}
+  maxReplicas: {{ $h.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $h.cpuUtilization }}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: {{ $h.scaleDownSeconds }}   # 이 시간 동안 계속 낮아야 줄인다 (기본 300초)
+{{- end }}

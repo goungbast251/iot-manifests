@@ -38,6 +38,15 @@ spread:
   zone: false                   # 4.6 가용 영역마다도 1개씩 (EKS만 true. EC2 3대는 영역 하나)
   zoneCount: 2                  # 4.6 minDomains: 영역 수 (VPC 사설 서브넷 2a · 2b)
 
+# 4.7 dashboard-api 자동 확장 (EKS만 enabled: true, values-eks.yaml)
+hpa:
+  enabled: false
+  dashboardApi:
+    minReplicas: 2              # 3.10 replicas 2 · PDB minAvailable 1 그대로
+    maxReplicas: 10
+    cpuUtilization: 60          # requests.cpu(50m)의 60% = Pod당 30m 넘으면 늘린다
+    scaleDownSeconds: 120       # 기본 300초 → 시험 시간을 줄인다
+
 # 3.10 PDB (앱 3개)
 pdb:
   enabled: true

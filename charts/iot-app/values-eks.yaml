@@ -38,3 +38,7 @@ apps:
     preStopSeconds: 15
   web:
     preStopSeconds: 15
+
+# 4.7 dashboard-api 자동 확장 (HPA, CPU). metrics-server는 chart 밖 (EKS 추가 기능, setup-metrics.sh)
+hpa:
+  enabled: true

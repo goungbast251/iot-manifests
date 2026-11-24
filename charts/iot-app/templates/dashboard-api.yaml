@@ -8,7 +8,9 @@ metadata:
   labels:
     {{- include "iot.labels" $a.name | nindent 4 }}
 spec:
+  {{- if not .Values.hpa.enabled }}
   replicas: {{ $a.replicas }}
+  {{- end }}{{/* 4.7 HPA가 켜지면 복제 수는 HPA가 정한다 (적어 두면 helm upgrade마다 2로 되돌린다) */}}
   {{- include "iot.rollout" . | nindent 2 }}
   selector:
     matchLabels:
