@@ -49,7 +49,8 @@ spec:
                 fieldRef:
                   fieldPath: spec.nodeName
             - name: DASHBOARD_API_URL
-              value: http://{{ .Values.apps.dashboardApi.name }}:{{ .Values.apps.dashboardApi.port }}
+              {{- /* 4.3: verify.apiUrl(ALB 주소)이 있으면 입구를 거쳐 부른다. 비면 클러스터 안 Service */}}
+              value: {{ .Values.verify.apiUrl | default (printf "http://%s:%v" .Values.apps.dashboardApi.name .Values.apps.dashboardApi.port) }}
             - name: SIM_MQTT_HOST
               valueFrom:
                 configMapKeyRef:

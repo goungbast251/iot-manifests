@@ -1,10 +1,15 @@
 # EKS(운영) 덮어쓰기 — values.yaml(EC2)과 다른 것만 적는다: helm ... -f values-eks.yaml
 #   이미지(registry · tag)는 values.yaml 그대로 = EC2에서 검증한 이미지가 운영에 간다 (4.0.5)
+#   배포: iot-app 레포의 bash infra/step4/eks/deploy.sh (4.3)
 
-# Pod Identity가 SA(sensor-worker · dashboard-api)에 IAM 역할을 준다 → Secret 키를 붙이지 않는다
+# Pod Identity가 SA(sensor-worker · dashboard-api)에 IAM 역할을 준다 → Secret 키를 붙이지 않는다 (4.2)
 aws:
   useSecret: false
 
-# 입구는 step4에서 정한다 (ALB 등). 이 chart의 Envoy Gateway 경로는 끈다
+# 4.3 입구 = ALB (Auto Mode 내장 Gateway API). Gateway · HTTPRoute는 EC2와 같고, Envoy 대신 ALB 설정을 만든다
+#   GatewayClass eks는 chart 밖 (4.2 setup-gateway.sh)
+#   허용 IP(gateway.alb.sourceRanges)는 Git에 넣지 않는다: 내 IP는 바뀐다 → deploy.sh가 --set-json으로 넣는다
 gateway:
-  enabled: false
+  enabled: true
+  provider: alb
+  className: eks

@@ -112,6 +112,7 @@ apps:
 # 3.8 Gateway 경로 (EnvoyProxy · Gateway · HTTPRoute). GatewayClass eg는 클러스터 전체 것이라 chart 밖
 gateway:
   enabled: true
+  provider: envoy               # envoy(EC2, 3.8) | alb(EKS, 4.3 values-eks.yaml)
   className: eg
   name: iot-gw
   envoy:
@@ -123,6 +124,13 @@ gateway:
       requests: {cpu: 20m, memory: 128Mi}
       limits: {memory: 128Mi}
     pdbMinAvailable: 1
+  alb:                          # provider: alb 일 때만 (4.3)
+    configName: iot-lb          # LoadBalancerConfiguration 이름
+    scheme: internet-facing     # 기본값은 internal(VPC 안에서만) → 인터넷에서 열려면 적어야 한다
+    sourceRanges: []            # 허용 IP. 비면 렌더링을 멈춘다 (EKS deploy.sh가 내 IP · NAT IP를 넣는다)
+    healthCheckPath:            # 대상 그룹 상태 확인 경로 (200이어야 Healthy)
+      dashboard-api: /healthz
+      web: /
 
 # verify Job (TC-01 ~ 16). release에는 넣지 않는다 (generateName · 실행할 때마다 새 Job)
 #   실행: helm template iot . -n iot --set verify.job=true --show-only templates/verify-job.yaml | kubectl create -f -
@@ -131,6 +139,7 @@ verify:
   name: verify                  # SA 이름 (SA는 release에 들어간다)
   image: iot-simulator
   tag: eeb9afa             # 4.0.2 push 커밋 (step3까지: step3)
+  apiUrl: ""                    # 4.3: 비면 클러스터 안 http://dashboard-api:8000, EKS verify-eks.sh는 http://<ALB 주소>
   certSecret: iot-device-cert   # chart 밖
   pvcName: verify-results       # chart 밖 (3.7)
   activeDeadlineSeconds: 900

@@ -1,6 +1,11 @@
 # step3.8 입구 (EnvoyProxy · Gateway · HTTPRoute). GatewayClass eg는 클러스터 전체 것이라 chart 밖 (deploy/raw/gateway/gateway.yaml)
+{{- /* step4.3 provider: envoy(EC2, 기본) | alb(EKS). Gateway · HTTPRoute는 같고 입구를 만드는 쪽만 다르다
+       alb: LoadBalancerConfiguration(인터넷 · 허용 IP) + TargetGroupConfiguration(상태 확인 경로) → Auto Mode가 ALB를 만든다
+       GatewayClass eks는 클러스터 전체 것이라 chart 밖 (iot-app infra/step4/eks/gatewayclass-eks.yaml, 4.2)
+       EC2(envoy) 렌더링 결과는 4.3 전과 한 글자도 같게 둔다 (설명은 이 템플릿 주석에만) */}}
 {{- if .Values.gateway.enabled }}
 {{- $g := .Values.gateway }}
+{{- if eq $g.provider "envoy" }}
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyProxy
 metadata:
@@ -41,6 +46,43 @@ spec:
               ports:
                 - port: 80
                   nodePort: {{ $g.envoy.nodePort }}
+{{- else if eq $g.provider "alb" }}
+{{- $alb := $g.alb }}
+{{- if not $alb.sourceRanges }}{{ fail "gateway.alb.sourceRanges가 비어 있다: 허용 IP 없이 인터넷에 열지 않는다 (EKS deploy.sh가 --set-json으로 넣는다)" }}{{ end }}
+# ALB 속성: 인터넷에서 접속, 허용 IP만 (EKS deploy.sh가 내 IP · NAT IP 2개를 --set-json으로 넣는다)
+apiVersion: gateway.k8s.aws/v1
+kind: LoadBalancerConfiguration
+metadata:
+  name: {{ $alb.configName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: iot
+spec:
+  scheme: {{ $alb.scheme }}
+  sourceRanges:
+    {{- toYaml $alb.sourceRanges | nindent 4 }}
+{{- range $app := list $.Values.apps.dashboardApi $.Values.apps.web }}
+---
+# 대상 그룹: Pod IP로 보내고, 앱마다 상태 확인 경로를 정한다 (ALB 기본 경로 / 는 dashboard-api에서 404)
+apiVersion: gateway.k8s.aws/v1
+kind: TargetGroupConfiguration
+metadata:
+  name: {{ $app.name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "iot.labels" $app.name | nindent 4 }}
+spec:
+  targetReference:
+    name: {{ $app.name }}
+  defaultConfiguration:
+    targetType: ip
+    healthCheckConfig:
+      healthCheckPath: {{ index $alb.healthCheckPath $app.name }}
+      healthCheckProtocol: HTTP
+      matcher:
+        httpCode: "200"
+{{- end }}
+{{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -53,9 +95,15 @@ spec:
   gatewayClassName: {{ $g.className }}
   infrastructure:
     parametersRef:
+      {{- if eq $g.provider "alb" }}
+      group: gateway.k8s.aws
+      kind: LoadBalancerConfiguration
+      name: {{ $g.alb.configName }}
+      {{- else }}
       group: gateway.envoyproxy.io
       kind: EnvoyProxy
       name: iot-proxy
+      {{- end }}
   listeners:
     - name: http
       protocol: HTTP
