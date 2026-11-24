@@ -142,6 +142,12 @@ gateway:
     healthCheckPath:            # 대상 그룹 상태 확인 경로 (200이어야 Healthy)
       dashboard-api: /healthz
       web: /
+    https:                      # 4.8 HTTPS (EKS만 enabled: true, values-eks.yaml)
+      enabled: false
+      host: ""                  # 가비아 DNS에 CNAME으로 ALB를 가리키는 주소 (ACM 인증서 이름)
+      certificateArn: ""        # 계정마다 다르다 → EKS deploy.sh가 ISSUED 인증서를 찾아 --set 으로 넣는다
+      sslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06   # TLS 1.3 · 1.2만 (ALB 권장)
+      redirectHttp: true        # http:// → https:// (301)
     targetGroup: {}             # 4.6 대상 그룹 조정 (비면 ALB 기본값: 해제 대기 300초 · 확인 15초마다 · 5번 성공)
 
 # verify Job (TC-01 ~ 16). release에는 넣지 않는다 (generateName · 실행할 때마다 새 Job)

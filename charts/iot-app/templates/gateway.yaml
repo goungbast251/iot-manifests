@@ -5,6 +5,9 @@
        EC2(envoy) 렌더링 결과는 4.3 전과 한 글자도 같게 둔다 (설명은 이 템플릿 주석에만) */}}
 {{- if .Values.gateway.enabled }}
 {{- $g := .Values.gateway }}
+{{- /* 4.8 HTTPS: alb이고 https.enabled이고 인증서 ARN이 있을 때만 (ARN은 계정마다 달라 deploy.sh가 --set으로 넣는다.
+       verify-eks.sh처럼 ARN 없이 렌더링하면 HTTP만 → verify Job 하나만 뽑을 때 렌더링이 멈추지 않는다) */}}
+{{- $https := and (eq $g.provider "alb") $g.alb.https.enabled $g.alb.https.certificateArn }}
 {{- if eq $g.provider "envoy" }}
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyProxy
@@ -61,6 +64,12 @@ spec:
   scheme: {{ $alb.scheme }}
   sourceRanges:
     {{- toYaml $alb.sourceRanges | nindent 4 }}
+  {{- if $https }}
+  listenerConfigurations:           # 4.8 HTTPS 443 = ACM 인증서 (ALB에서 TLS를 풀고 Pod에는 HTTP)
+    - protocolPort: HTTPS:443
+      defaultCertificate: {{ $alb.https.certificateArn }}
+      sslPolicy: {{ $alb.https.sslPolicy }}
+  {{- end }}
 {{- range $app := list $.Values.apps.dashboardApi $.Values.apps.web }}
 ---
 # 대상 그룹: Pod IP로 보내고, 앱마다 상태 확인 경로를 정한다 (ALB 기본 경로 / 는 dashboard-api에서 404)
@@ -122,6 +131,14 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
+    {{- if $https }}
+    - name: https                   # 4.8 인증서는 LoadBalancerConfiguration listenerConfigurations
+      protocol: HTTPS
+      port: 443
+      allowedRoutes:
+        namespaces:
+          from: Same
+    {{- end }}
 ---
 # /api → dashboard-api, 나머지(/) → web
 apiVersion: gateway.networking.k8s.io/v1
@@ -134,7 +151,7 @@ metadata:
 spec:
   parentRefs:
     - name: {{ $g.name }}
-      sectionName: http
+      sectionName: {{ if $https }}https{{ else }}http{{ end }}
   rules:
     {{- if eq $g.provider "alb" }}
     {{- /* 4.3 alb: verify Job이 ALB 주소로 부를 때 시작 확인으로 /healthz 를 부른다 (sim/verify.py)
@@ -162,4 +179,25 @@ spec:
       backendRefs:
         - name: {{ .Values.apps.web.name }}
           port: {{ .Values.apps.web.port }}
+{{- if and $https $g.alb.https.redirectHttp }}
+---
+# 4.8 http:// 로 오면 https:// 로 넘긴다 (301). 앱으로는 보내지 않는다
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: iot-redirect
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: iot
+spec:
+  parentRefs:
+    - name: {{ $g.name }}
+      sectionName: http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+{{- end }}
 {{- end }}
