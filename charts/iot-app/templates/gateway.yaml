@@ -125,6 +125,18 @@ spec:
     - name: {{ $g.name }}
       sectionName: http
   rules:
+    {{- if eq $g.provider "alb" }}
+    {{- /* 4.3 alb: verify Job이 ALB 주소로 부를 때 시작 확인으로 /healthz 를 부른다 (sim/verify.py)
+           규칙이 없으면 / → web 으로 가서 HTML이 오고 verify가 JSONDecodeError로 바로 끝난다
+           정확히 /healthz 하나만 dashboard-api 로 (허용 IP 3개만 들어온다). EC2(envoy) 렌더링은 그대로 */}}
+    - matches:
+        - path:
+            type: Exact
+            value: /healthz
+      backendRefs:
+        - name: {{ .Values.apps.dashboardApi.name }}
+          port: {{ .Values.apps.dashboardApi.port }}
+    {{- end }}
     - matches:
         - path:
             type: PathPrefix
