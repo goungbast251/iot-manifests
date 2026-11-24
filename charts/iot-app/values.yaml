@@ -35,6 +35,7 @@ rollout:
 # 3.10 노드마다 1개씩 (topologySpread)
 spread:
   enabled: true
+  zone: false                   # 4.6 가용 영역마다도 1개씩 (EKS만 true. EC2 3대는 영역 하나)
 
 # 3.10 PDB (앱 3개)
 pdb:
@@ -131,6 +132,7 @@ gateway:
     healthCheckPath:            # 대상 그룹 상태 확인 경로 (200이어야 Healthy)
       dashboard-api: /healthz
       web: /
+    targetGroup: {}             # 4.6 대상 그룹 조정 (비면 ALB 기본값: 해제 대기 300초 · 확인 15초마다 · 5번 성공)
 
 # verify Job (TC-01 ~ 16). release에는 넣지 않는다 (generateName · 실행할 때마다 새 Job)
 #   실행: helm template iot . -n iot --set verify.job=true --show-only templates/verify-job.yaml | kubectl create -f -

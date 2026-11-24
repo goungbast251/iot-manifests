@@ -13,8 +13,28 @@ gateway:
   enabled: true
   provider: alb
   className: eks
+  alb:
+    targetGroup:                       # 4.6 Pod가 내려갈 때 요청 실패 0
+      deregistrationDelaySeconds: 20   # 기본 300초 → 하던 요청을 마칠 시간만
+      healthCheckIntervalSeconds: 5    # 기본 15초 → 새 Pod를 빨리 넣는다
+      healthCheckTimeoutSeconds: 3     # 기본 5초. 간격(5초)보다 짧아야 한다
+      healthyThresholdCount: 2         # 기본 5번 → 10초면 healthy
+      unhealthyThresholdCount: 2
 
 # 4.5 verify 인증서 = Secrets Manager (K8s Secret iot-device-cert 를 쓰지 않는다)
 #   init container fetch-cert 가 SA verify 의 Pod Identity(iot-step4-verify-role)로 받는다
 verify:
   certSource: secretsmanager
+
+# 4.6 가용 영역 분산 · 노드가 빠져도 요청 실패 0
+#   앱마다 2a · 2b에 1개씩 (노드마다 1개 규칙은 그대로)
+spread:
+  zone: true
+#   Pod가 내려갈 때 순서: 끝남 표시 → ALB가 대상에서 뺀다(몇 초 ~ 10초) → preStop이 끝나면 앱 종료
+#   preStop 15초 = ALB가 새 요청을 그만 보낼 때까지 기다린다 (EC2 Envoy는 2초면 됐다)
+#   terminationGracePeriodSeconds 30 > preStop 15 + 앱 종료
+apps:
+  dashboardApi:
+    preStopSeconds: 15
+  web:
+    preStopSeconds: 15

@@ -26,10 +26,21 @@ progressDeadlineSeconds: {{ .Values.rollout.progressDeadlineSeconds }}
 revisionHistoryLimit: {{ .Values.rollout.revisionHistoryLimit }}
 {{- end }}
 
-{{/* 3.10 노드마다 1개씩. 인자: dict "root" $ "name" 앱이름 */}}
+{{/* 3.10 노드마다 1개씩. 인자: dict "root" $ "name" 앱이름
+     4.6 spread.zone: true(EKS)면 가용 영역마다도 1개씩 (반드시: DoNotSchedule) */}}
 {{- define "iot.spread" -}}
 {{- if .root.Values.spread.enabled }}
 topologySpreadConstraints:
+  {{- if .root.Values.spread.zone }}
+  - topologyKey: topology.kubernetes.io/zone
+    maxSkew: 1
+    whenUnsatisfiable: DoNotSchedule
+    nodeTaintsPolicy: Honor
+    matchLabelKeys: [pod-template-hash]
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: {{ .name }}
+  {{- end }}
   - topologyKey: kubernetes.io/hostname
     maxSkew: 1
     whenUnsatisfiable: DoNotSchedule

@@ -79,8 +79,19 @@ spec:
     healthCheckConfig:
       healthCheckPath: {{ index $alb.healthCheckPath $app.name }}
       healthCheckProtocol: HTTP
+      {{- with $alb.targetGroup }}
+      healthCheckInterval: {{ .healthCheckIntervalSeconds }}
+      healthCheckTimeout: {{ .healthCheckTimeoutSeconds }}
+      healthyThresholdCount: {{ .healthyThresholdCount }}
+      unhealthyThresholdCount: {{ .unhealthyThresholdCount }}
+      {{- end }}
       matcher:
         httpCode: "200"
+    {{- with $alb.targetGroup }}
+    targetGroupAttributes:          # 4.6 Pod가 내려갈 때: 새 요청을 끊고 이 시간 안에 하던 요청을 마친다
+      - key: deregistration_delay.timeout_seconds
+        value: {{ .deregistrationDelaySeconds | quote }}
+    {{- end }}
 {{- end }}
 {{- end }}
 ---
